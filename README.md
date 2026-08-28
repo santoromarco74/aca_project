@@ -64,6 +64,9 @@ notebooks/kmeans_colab.ipynb  esecuzione e profiling su GPU Colab
 report/report.md              relazione
 ```
 
+La cartella `esercizi/` contiene materiale di altri esercizi del corso, non
+collegato al K-means e ignorato da `make` e da CMake.
+
 ## Metodologia di misura
 
 Alcune scelte che rendono i numeri interpretabili, discusse in dettaglio nel
