@@ -280,12 +280,30 @@ divario si conferma: **133.75 s** per il seriale contro **34.77 s** per OpenMP a
 
 Tempi in secondi, mediana; `sp.` è lo speedup OpenMP a 4 thread sul seriale.
 
-| N ($d=32$, $k=32$) | seriale | OpenMP | sp. |
-|---|---|---|---|
-| 10 000 | 0.494 | 0.128 | 3.87x |
-| 50 000 | 0.524 | 0.139 | 3.78x |
-| 100 000 | 5.555 | 1.451 | 3.83x |
-| 200 000 | 10.822 | 2.911 | 3.72x |
+| N ($d=32$, $k=32$) | iter | seriale | OpenMP | sp. | seriale/passata | µs per punto |
+|---|---|---|---|---|---|---|
+| 10 000 | 17 | 0.494 | 0.128 | 3.87x | 27.4 ms | 2.74 |
+| 50 000 | 3 | 0.524 | 0.139 | 3.78x | 131.0 ms | 2.62 |
+| 100 000 | 20 | 5.555 | 1.451 | 3.83x | 264.5 ms | 2.65 |
+| 200 000 | 20 | 10.822 | 2.911 | 3.72x | 515.3 ms | 2.58 |
+
+Questa è l'unica delle tre tabelle in cui le righe convergono in un numero
+**diverso** di iterazioni, ed è il motivo per cui le colonne dei tempi assoluti
+vanno lette con attenzione: a $n=50\,000$ l'algoritmo converge in 3 iterazioni
+contro le 20 di $n=100\,000$, quindi il tempo quasi identico delle prime due
+righe (0.494 s contro 0.524 s) non dice nulla sul costo dell'implementazione.
+Il numero di iterazioni è deterministico a parità di seme, quindi è lo stesso su
+qualunque macchina e per tutte e quattro le implementazioni.
+
+Le ultime due colonne normalizzano il dato. Il divisore corretto è
+$\text{iter} + 1$, non $\text{iter}$: la regione cronometrata esegue `iter`
+passi di Lloyd (assegnazione + aggiornamento) **più una passata di assegnazione
+finale** sui centroidi definitivi, e poiché l'assegnazione costa
+$O(n \cdot k \cdot d)$ contro $O(n \cdot d)$ dell'aggiornamento, il tempo totale
+è in pratica proporzionale al numero di passate di assegnazione. Normalizzato
+così, il costo per punto resta entro il **±4%** dalla media su venti volte di
+dinamica in $N$ (2.74 / 2.62 / 2.65 / 2.58 µs), che è esattamente ciò che ci si
+attende da un algoritmo lineare in $N$.
 
 | K ($n=10^5$, $d=32$) | seriale | OpenMP | sp. |
 |---|---|---|---|
@@ -301,21 +319,27 @@ Tempi in secondi, mediana; `sp.` è lo speedup OpenMP a 4 thread sul seriale.
 | 32 | 5.555 | 1.451 | 3.83x |
 | 64 | 11.498 | 2.871 | 4.01x |
 
-I tempi crescono **linearmente** in $N$, $K$ e $D$, come previsto dalla
-complessità $O(n \cdot k \cdot d)$ per iterazione: è una verifica indiretta ma
-utile che l'implementazione non abbia costi nascosti superlineari.
+Negli sweep in $K$ e in $D$ tutte le righe raggiungono il tetto di 20
+iterazioni, quindi sono direttamente confrontabili senza alcuna normalizzazione:
+il tempo raddoppia raddoppiando $K$ (2.831 s a $k=16$ contro 5.555 s a $k=32$)
+e raddoppiando $D$ (5.555 s a $d=32$ contro 11.498 s a $d=64$). Insieme al
+costo per punto costante della tabella in $N$, questo conferma su tutti e tre
+gli assi la complessità attesa $O(n \cdot k \cdot d)$ per iterazione: è una
+verifica indiretta ma utile che l'implementazione non abbia costi nascosti
+superlineari.
 
 Lo speedup OpenMP cresce leggermente con $D$ (3.19x a $d=2$, 4.01x a $d=64$):
 con vettori molto corti il lavoro per punto è piccolo e l'overhead per iterazione
 del ciclo parallelo pesa di più in proporzione. È lo stesso fenomeno che su GPU
 si manifesta come necessità di avere abbastanza lavoro per thread.
 
-> **Nota sulle iterazioni.** Configurazioni diverse convergono in un numero
-> diverso di iterazioni (indicato in `results/benchmarks.csv`), quindi i tempi
-> **non** sono confrontabili *fra righe diverse* di queste tabelle. Lo sono
-> invece all'interno di una stessa riga, dove tutte le implementazioni eseguono
-> esattamente le stesse iterazioni sugli stessi dati — ed è quello che serve per
-> lo speedup.
+> **Nota sulle iterazioni.** Configurazioni diverse possono convergere in un
+> numero diverso di iterazioni (la colonna `iterations` di
+> `results/benchmarks.csv`), e in quel caso i tempi assoluti **non** sono
+> confrontabili *fra righe diverse*: qui succede solo nello sweep in $N$, ed è
+> il motivo delle colonne normalizzate. La colonna dello speedup non ne è mai
+> affetta, perché confronta implementazioni **all'interno della stessa riga**,
+> dove tutte eseguono esattamente le stesse iterazioni sugli stessi dati.
 
 ### 4.3 Risultati GPU
 
